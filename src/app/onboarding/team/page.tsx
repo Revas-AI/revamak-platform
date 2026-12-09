@@ -59,7 +59,7 @@ export default function OnboardingTeamPage() {
     <div className="flex flex-col gap-8">
       {/* Header with step progress */}
       <div>
-        <StepProgress current={3} total={3} />
+        <StepProgress currentStep={3} totalSteps={3} />
         <h1 className="text-heading-page text-ink mt-4">Invite your team</h1>
         <p className="text-body text-muted mt-2">
           Add engineers, admins or viewers. They'll get an email with a link to join.
@@ -73,7 +73,7 @@ export default function OnboardingTeamPage() {
             <div key={index} className="flex gap-3 items-start">
               <div className="flex-1">
                 <Field
-                  label={index === 0 ? "Email" : undefined}
+                  label={index === 0 ? "Email" : ""}
                   type="email"
                   placeholder="teammate@company.com"
                   value={invite.email}

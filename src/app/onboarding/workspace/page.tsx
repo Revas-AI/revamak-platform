@@ -33,7 +33,7 @@ export default function OnboardingWorkspacePage() {
     <div className="flex flex-col gap-8">
       {/* Header with step progress */}
       <div>
-        <StepProgress current={1} total={3} />
+        <StepProgress currentStep={1} totalSteps={3} />
         <h1 className="text-heading-page text-ink mt-4">Create your workspace</h1>
         <p className="text-body text-muted mt-2">
           A workspace holds your pipelines, sweeps and team. You can create more later.

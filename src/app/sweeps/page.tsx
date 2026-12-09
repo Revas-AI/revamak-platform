@@ -144,12 +144,11 @@ function SweepsPageContent() {
 
   const handleExportResults = () => {
     // Create CSV content
-    const headers = ["Config", "Cost per 1M", "p95 TTFT", "Quality", "Status"];
+    const headers = ["Config", "Cost per 1M", "p95 TTFT", "Status"];
     const rows = sweepResults.map((r) => [
       r.config,
       `$${r.cost.toFixed(2)}`,
       r.p95,
-      r.quality,
       r.status.label,
     ]);
 

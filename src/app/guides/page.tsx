@@ -200,7 +200,7 @@ export default function GuidesPage() {
                       <Link key={guide.id} href={guide.href}>
                         <ListRow
                           title={guide.title}
-                          meta={guide.time}
+                          meta={guide.time || ""}
                           trailing={
                             guide.level ? (
                               <Badge tone={levelColors[guide.level]}>{guide.level}</Badge>

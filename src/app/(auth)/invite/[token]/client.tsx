@@ -107,21 +107,18 @@ export function InviteClient() {
       <div className="flex flex-col gap-3">
         <ProviderButton
           provider="github"
-          label="Accept with GitHub"
           onClick={() => handleOAuth("github")}
           loading={oauthLoading === "github"}
           disabled={!!oauthLoading || loading}
         />
         <ProviderButton
           provider="google"
-          label="Accept with Google"
           onClick={() => handleOAuth("google")}
           loading={oauthLoading === "google"}
           disabled={!!oauthLoading || loading}
         />
         <ProviderButton
           provider="microsoft"
-          label="Accept with Microsoft"
           onClick={() => handleOAuth("microsoft")}
           loading={oauthLoading === "microsoft"}
           disabled={!!oauthLoading || loading}

@@ -228,7 +228,7 @@ export default function BenchmarksPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-body-strong text-ink">{p.name}</p>
-                      <p className="text-body-small text-muted">{p.base}</p>
+                      <p className="text-body-small text-muted">{p.config}</p>
                     </div>
                     {selectedPipeline === p.name && (
                       <div className="w-5 h-5 rounded-full bg-ember flex items-center justify-center">

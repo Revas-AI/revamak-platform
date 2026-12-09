@@ -194,11 +194,7 @@ export default function SecretsPage() {
               title="No secrets yet"
               description="Reference one in revamak.yaml as secret:NAME, then add its value here."
               action={{ label: "Add secret", icon: Plus, onClick: () => handleAddSecret() }}
-            >
-              <div className="mt-4">
-                <CodeBlock code={`model:\n  auth: secret:HF_TOKEN`} />
-              </div>
-            </EmptyState>
+            />
           ) : filteredSecrets.length === 0 ? (
             <p className="text-body text-muted py-8 text-center">No secrets match your filters.</p>
           ) : (
@@ -498,7 +494,7 @@ export default function SecretsPage() {
           <Button
             variant="ember"
             onClick={handleConfirmDelete}
-            disabled={needsConfirmDelete && deleteConfirmName !== deletingSecret?.name}
+            disabled={needsConfirmDelete === true && deleteConfirmName !== deletingSecret?.name}
           >
             Delete secret
           </Button>

@@ -42,7 +42,7 @@ export default function OnboardingComputePage() {
     <div className="flex flex-col gap-8">
       {/* Header with step progress */}
       <div>
-        <StepProgress current={2} total={3} />
+        <StepProgress currentStep={2} totalSteps={3} />
         <h1 className="text-heading-page text-ink mt-4">Connect compute</h1>
         <p className="text-body text-muted mt-2">
           Where should your sweeps and deployments run? You can add more targets later.

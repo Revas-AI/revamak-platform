@@ -56,7 +56,7 @@ export function SharedPoolCard() {
 
   return (
     <>
-      <Card id="pool">
+      <Card>
         <SectionHeader
           title="Shared GPU pool"
           subtitle="Pay per GPU-hour. Each GPU serves only your workspace while you use it, and is wiped after."
@@ -81,7 +81,7 @@ export function SharedPoolCard() {
                 )},
               ]}
               data={poolOffers.offers}
-              keyField={(item: PoolOffer) => `${item.region}-${item.gpuType}`}
+              keyField="gpuType"
             />
           </div>
 
