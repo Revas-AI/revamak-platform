@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MessageSquare } from "lucide-react";
 import { AdminShell } from "@/components/shell/AdminShell";
 import { Card, SectionHeader, Badge, Button, Modal, ModalFooter, SegmentedControl } from "@/components/ui";
@@ -37,6 +37,11 @@ export default function AdminFeedbackPage() {
   const [newStatus, setNewStatus] = useState("received");
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+  }, []);
 
   const filteredFeedback = feedbackItems.filter(f =>
     filter === "all" || f.status === filter
@@ -65,8 +70,8 @@ export default function AdminFeedbackPage() {
   };
 
   const formatAge = (dateString: string) => {
+    if (!now) return "";
     const date = new Date(dateString);
-    const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
     if (diffDays < 1) return "Today";

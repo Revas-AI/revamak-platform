@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type InputHTMLAttributes } from "react";
+import { forwardRef, useId, type InputHTMLAttributes } from "react";
 
 interface RadioCardProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   title: string;
@@ -10,7 +10,8 @@ interface RadioCardProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "ty
 
 export const RadioCard = forwardRef<HTMLInputElement, RadioCardProps>(
   ({ title, description, selected, className, id, ...props }, ref) => {
-    const inputId = id || `radio-${Math.random().toString(36).slice(2)}`;
+    const generatedId = useId();
+    const inputId = id || generatedId;
 
     return (
       <label

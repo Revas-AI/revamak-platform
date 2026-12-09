@@ -1,7 +1,10 @@
+import { Suspense } from "react";
 import { GuideDetailPageClient } from "./client";
 
-export const instant = false;
-
 export default function GuideDetailPage() {
-  return <GuideDetailPageClient />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-paper" />}>
+      <GuideDetailPageClient />
+    </Suspense>
+  );
 }

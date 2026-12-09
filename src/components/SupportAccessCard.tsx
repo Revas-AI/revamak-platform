@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Clock, Shield, XCircle, AlertTriangle, Check } from "lucide-react";
 import { Card, SectionHeader, Badge, Button, ListRow, ListRowGroup, Modal, ModalFooter } from "@/components/ui";
 import { supportAccessRequests, type SupportAccessRequest } from "@/lib/mock";
@@ -122,7 +122,7 @@ export function SupportAccessCard() {
                   wants to view this workspace read-only for 2 hours
                 </p>
                 <p className="text-body-small text-muted mt-1">
-                  Ticket {pendingRequest.ticket} · {formatRelativeTime(pendingRequest.requestedAt)}
+                  Ticket {pendingRequest.ticket} · <RelativeTime iso={pendingRequest.requestedAt} />
                 </p>
               </div>
             </div>
@@ -148,7 +148,7 @@ export function SupportAccessCard() {
                   <ListRow
                     key={request.id}
                     title={`${request.staffName.split(" · ")[0]} · Ticket ${request.ticket}`}
-                    meta={formatRelativeTime(request.requestedAt)}
+                    meta={<RelativeTime iso={request.requestedAt} />}
                     trailing={
                       <Badge tone={statusTone[request.status]}>{statusLabel[request.status]}</Badge>
                     }
@@ -228,7 +228,7 @@ export function SupportAccessCard() {
   );
 }
 
-function formatRelativeTime(isoString: string): string {
+function formatRelativeTimeValue(isoString: string): string {
   const date = new Date(isoString);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -244,6 +244,17 @@ function formatRelativeTime(isoString: string): string {
   if (diffDays < 7) return `${diffDays}d ago`;
 
   return date.toLocaleDateString();
+}
+
+function RelativeTime({ iso }: { iso: string }) {
+  const [value, setValue] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValue(formatRelativeTimeValue(iso));
+  }, [iso]);
+
+  if (value === null) return null;
+  return <>{value}</>;
 }
 
 function formatTime(isoString: string): string {

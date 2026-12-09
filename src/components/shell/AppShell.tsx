@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { Sidebar } from "./Sidebar";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
@@ -23,10 +24,14 @@ export function AppShell({ section, title, action, children }: AppShellProps) {
   return (
     <div className="flex min-h-screen bg-paper">
       {/* Desktop sidebar */}
-      <Sidebar />
+      <Suspense fallback={<div className="hidden xl:block w-60 bg-night h-screen" />}>
+        <Sidebar />
+      </Suspense>
 
       {/* Tablet rail */}
-      <Rail />
+      <Suspense fallback={<div className="hidden md:block xl:hidden w-20 bg-night h-screen" />}>
+        <Rail />
+      </Suspense>
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -45,7 +50,9 @@ export function AppShell({ section, title, action, children }: AppShellProps) {
       </div>
 
       {/* Phone tab bar */}
-      <TabBar />
+      <Suspense fallback={<div className="md:hidden h-16" />}>
+        <TabBar />
+      </Suspense>
     </div>
   );
 }
