@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
 import { AdminShell } from "@/components/shell/AdminShell";
 import { Card, SectionHeader, Badge, Button, DataTable, Modal, ModalFooter, SegmentedControl } from "@/components/ui";
@@ -12,6 +12,11 @@ export default function AdminAbusePage() {
   const [selectedReport, setSelectedReport] = useState<string | null>(null);
   const [action, setAction] = useState<"dismiss" | "warn" | "suspend">("dismiss");
   const [reason, setReason] = useState("");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const filteredReports = abuseReports.filter(r =>
     filter === "all" || r.status === "open"
@@ -39,6 +44,7 @@ export default function AdminAbusePage() {
   };
 
   const formatAge = (dateString: string) => {
+    if (!mounted) return "—";
     const date = new Date(dateString);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
