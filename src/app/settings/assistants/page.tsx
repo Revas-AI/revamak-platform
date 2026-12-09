@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Link, Search, Terminal, Code, Check, ArrowRight, XCircle, Clock, Loader2, Circle } from "lucide-react";
 import { AppShell } from "@/components/shell";
@@ -37,6 +37,25 @@ const proposalStatusTone: Record<ProposalStatus, "healthy" | "alert" | "neutral"
 };
 
 export default function AssistantsPage() {
+  return (
+    <Suspense fallback={<AssistantsPageFallback />}>
+      <AssistantsPageContent />
+    </Suspense>
+  );
+}
+
+function AssistantsPageFallback() {
+  return (
+    <AppShell section="settings" title="Assistants">
+      <div className="animate-pulse space-y-6">
+        <div className="h-32 bg-panel rounded-sm" />
+        <div className="h-64 bg-panel rounded-sm" />
+      </div>
+    </AppShell>
+  );
+}
+
+function AssistantsPageContent() {
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabValue) || "overview";
   const initialProposal = searchParams.get("proposal");

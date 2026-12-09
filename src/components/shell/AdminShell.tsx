@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search, ChevronDown } from "lucide-react";
@@ -10,9 +11,52 @@ interface AdminShellProps {
   children: React.ReactNode;
 }
 
-export function AdminShell({ children }: AdminShellProps) {
+function AdminNav() {
   const pathname = usePathname();
 
+  return (
+    <ul className="space-y-0.5">
+      {adminNav.map((item) => {
+        const isActive = pathname === item.href;
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              className={`flex items-center gap-3 px-3 py-2 rounded-sm transition-colors ${
+                isActive
+                  ? "bg-night-panel text-on-night"
+                  : "text-on-night-muted hover:bg-night-panel/50 hover:text-on-night"
+              }`}
+            >
+              <Icon name={item.icon} size={18} />
+              <span className="text-body">{item.label}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function AdminNavFallback() {
+  return (
+    <ul className="space-y-0.5">
+      {adminNav.map((item) => (
+        <li key={item.href}>
+          <Link
+            href={item.href}
+            className="flex items-center gap-3 px-3 py-2 rounded-sm transition-colors text-on-night-muted hover:bg-night-panel/50 hover:text-on-night"
+          >
+            <Icon name={item.icon} size={18} />
+            <span className="text-body">{item.label}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function AdminShell({ children }: AdminShellProps) {
   return (
     <div className="flex min-h-screen bg-paper">
       {/* Staff ribbon */}
@@ -42,26 +86,9 @@ export function AdminShell({ children }: AdminShellProps) {
 
         {/* Navigation */}
         <nav className="flex-1 px-3 overflow-y-auto">
-          <ul className="space-y-0.5">
-            {adminNav.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className={`flex items-center gap-3 px-3 py-2 rounded-sm transition-colors ${
-                      isActive
-                        ? "bg-night-panel text-on-night"
-                        : "text-on-night-muted hover:bg-night-panel/50 hover:text-on-night"
-                    }`}
-                  >
-                    <Icon name={item.icon} size={18} />
-                    <span className="text-body">{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <Suspense fallback={<AdminNavFallback />}>
+            <AdminNav />
+          </Suspense>
         </nav>
 
         {/* Footer */}

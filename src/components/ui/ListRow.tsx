@@ -3,8 +3,8 @@
 import { useState } from "react";
 
 interface ListRowProps {
-  title: string;
-  meta: string;
+  title: React.ReactNode;
+  meta: React.ReactNode;
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   selected?: boolean;

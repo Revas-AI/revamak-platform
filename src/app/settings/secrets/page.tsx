@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Search, History, Trash2, Eye, EyeOff, AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/shell";
 import {
@@ -224,11 +224,11 @@ export default function SecretsPage() {
                     )},
                     { key: "updated", header: "Last changed", render: (item) => (
                       <span className="text-body-small text-muted">
-                        {item.updated.by.displayName} · {formatRelativeTime(item.updated.at)}
+                        {item.updated.by.displayName} · <RelativeTime iso={item.updated.at} />
                       </span>
                     )},
                     { key: "lastAccessedAt", header: "Last accessed", render: (item) => (
-                      item.lastAccessedAt ? formatRelativeTime(item.lastAccessedAt) : "Never"
+                      item.lastAccessedAt ? <RelativeTime iso={item.lastAccessedAt} /> : "Never"
                     )},
                     { key: "actions", header: "", render: (item) => (
                       <div className="flex gap-2">
@@ -268,7 +268,7 @@ export default function SecretsPage() {
                     <ListRow
                       key={secret.id}
                       title={secret.name}
-                      meta={`${getScopeLabel(secret)} · ${formatRelativeTime(secret.updated.at)}`}
+                      meta={<>{getScopeLabel(secret)} · <RelativeTime iso={secret.updated.at} /></>}
                       trailing={
                         <button
                           onClick={() => handleReplaceSecret(secret)}
@@ -429,7 +429,7 @@ export default function SecretsPage() {
                   key={v}
                   title={`Version ${v}`}
                   meta={v === historySecret.version
-                    ? `${historySecret.updated.by.displayName} · ${formatRelativeTime(historySecret.updated.at)}`
+                    ? <>{historySecret.updated.by.displayName} · <RelativeTime iso={historySecret.updated.at} /></>
                     : "Previous version"
                   }
                   trailing={v === historySecret.version ? <Badge tone="healthy">Current</Badge> : null}
@@ -504,7 +504,7 @@ export default function SecretsPage() {
   );
 }
 
-function formatRelativeTime(isoString: string): string {
+function formatRelativeTimeValue(isoString: string): string {
   const date = new Date(isoString);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -520,4 +520,15 @@ function formatRelativeTime(isoString: string): string {
   if (diffDays < 7) return `${diffDays} days ago`;
 
   return date.toLocaleDateString();
+}
+
+function RelativeTime({ iso }: { iso: string }) {
+  const [value, setValue] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValue(formatRelativeTimeValue(iso));
+  }, [iso]);
+
+  if (value === null) return null;
+  return <>{value}</>;
 }

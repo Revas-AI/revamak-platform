@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Download, Trash2, AlertTriangle, Loader2, Check, X } from "lucide-react";
 import { AppShell } from "@/components/shell";
 import { Card, SectionHeader, Badge, Button, Toggle, Modal, ModalFooter, DataTable, ListRow, ListRowGroup } from "@/components/ui";
@@ -254,7 +254,7 @@ export default function DataSettingsPage() {
                     columns={[
                       { key: "requestedBy", header: "Requested", render: (item) => (
                         <span className="text-body text-ink">
-                          {item.requestedBy} · {formatRelativeTime(item.requestedAt)}
+                          {item.requestedBy} · <RelativeTime iso={item.requestedAt} />
                         </span>
                       )},
                       { key: "include", header: "Includes", render: (item) => (
@@ -275,7 +275,7 @@ export default function DataSettingsPage() {
                             </Button>
                             {item.expiresAt && (
                               <p className="text-body-small text-muted mt-1">
-                                Link expires in {formatTimeUntil(item.expiresAt)}
+                                Link expires in <TimeUntil iso={item.expiresAt} />
                               </p>
                             )}
                           </div>
@@ -292,7 +292,7 @@ export default function DataSettingsPage() {
                     {exportsList.map(exp => (
                       <ListRow
                         key={exp.exportId}
-                        title={`${exp.requestedBy} · ${formatRelativeTime(exp.requestedAt)}`}
+                        title={<>{exp.requestedBy} · <RelativeTime iso={exp.requestedAt} /></>}
                         meta={formatBytes(exp.sizeBytes)}
                         trailing={<Badge tone={statusTone[exp.status]}>{statusLabel[exp.status]}</Badge>}
                       />
@@ -383,7 +383,7 @@ function formatRelativeTime(isoString: string): string {
   return date.toLocaleDateString();
 }
 
-function formatTimeUntil(isoString: string): string {
+function formatTimeUntilValue(isoString: string): string {
   const date = new Date(isoString);
   const now = new Date();
   const diffMs = date.getTime() - now.getTime();
@@ -392,4 +392,26 @@ function formatTimeUntil(isoString: string): string {
   if (diffHours < 1) return "< 1 hour";
   if (diffHours < 24) return `${diffHours}h`;
   return `${Math.floor(diffHours / 24)}d`;
+}
+
+function RelativeTime({ iso }: { iso: string }) {
+  const [value, setValue] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValue(formatRelativeTime(iso));
+  }, [iso]);
+
+  if (value === null) return null;
+  return <>{value}</>;
+}
+
+function TimeUntil({ iso }: { iso: string }) {
+  const [value, setValue] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValue(formatTimeUntilValue(iso));
+  }, [iso]);
+
+  if (value === null) return null;
+  return <>{value}</>;
 }
