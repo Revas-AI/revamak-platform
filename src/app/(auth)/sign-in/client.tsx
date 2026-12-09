@@ -62,7 +62,8 @@ export function SignInClient() {
     setOauthLoading(provider);
     try {
       const result = await startOAuth(provider, "sign_in");
-      router.push(result.redirectUrl);
+      // Use window.location.href for external OAuth redirect
+      window.location.href = result.redirectUrl;
     } catch {
       setOauthLoading(null);
     }
@@ -94,7 +95,7 @@ export function SignInClient() {
         </div>
       )}
 
-      {/* OAuth providers */}
+      {/* OAuth providers - GitHub only */}
       <div className="flex flex-col gap-3">
         <ProviderButton
           provider="github"
@@ -102,6 +103,7 @@ export function SignInClient() {
           loading={oauthLoading === "github"}
           disabled={!!oauthLoading || loading}
         />
+        {/* Google and Microsoft OAuth - commented out for now
         <ProviderButton
           provider="google"
           onClick={() => handleOAuth("google")}
@@ -114,9 +116,10 @@ export function SignInClient() {
           loading={oauthLoading === "microsoft"}
           disabled={!!oauthLoading || loading}
         />
+        */}
       </div>
 
-      {/* SSO link */}
+      {/* SSO link - commented out for now
       <Link
         href="/sso"
         className="w-full h-9 px-3.5 flex items-center justify-center gap-2 bg-card text-ink border border-line rounded-sm text-body-strong hover:bg-panel"
@@ -125,8 +128,9 @@ export function SignInClient() {
       </Link>
 
       <Divider label={authCopy.signIn.divider} />
+      */}
 
-      {/* Form */}
+      {/* Username/Password form - commented out for now
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Field
           label="Username or email"
@@ -161,6 +165,7 @@ export function SignInClient() {
           Sign in
         </Button>
       </form>
+      */}
 
       {/* Footer */}
       <p className="text-body text-muted text-center">

@@ -64,7 +64,8 @@ export function InviteClient() {
     setOauthLoading(provider);
     try {
       const result = await startOAuth(provider, "accept_invite", token);
-      router.push(result.redirectUrl);
+      // Use window.location.href for external OAuth redirect
+      window.location.href = result.redirectUrl;
     } catch {
       setOauthLoading(null);
     }

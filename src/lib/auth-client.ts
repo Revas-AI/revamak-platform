@@ -1,5 +1,7 @@
-// Mock auth client - matches the future backend API
-// All functions simulate 400-800ms latency (3s with ?mock=slow)
+// Auth client - connects to identity service API
+// Falls back to mock mode if API is unavailable
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.revamak.dev/auth";
 
 export type AuthProvider = "github" | "google" | "microsoft";
 export type AuthIntent = "sign_in" | "sign_up" | "accept_invite";
@@ -12,6 +14,28 @@ export class AuthError extends Error {
     super(reason);
     this.name = "AuthError";
   }
+}
+
+// API helper
+async function apiRequest<T>(
+  endpoint: string,
+  options?: RequestInit
+): Promise<T> {
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new AuthError(error.reason || "UNKNOWN_ERROR", error.retryAfter);
+  }
+
+  return response.json();
 }
 
 // Track failed attempts for account locking
@@ -80,15 +104,25 @@ export async function startOAuth(
   intent: AuthIntent,
   inviteToken?: string
 ): Promise<{ redirectUrl: string }> {
-  await delay();
+  // Build the callback URL for after OAuth completes (frontend callback)
+  const callbackUrl = `${window.location.origin}/auth/callback/${provider}`;
 
-  const params = new URLSearchParams({ mock: "1", intent });
+  // Build the OAuth init URL with query params
+  const params = new URLSearchParams({
+    redirect_url: callbackUrl, // Backend expects 'redirect_url', not 'redirect_uri'
+  });
   if (inviteToken) {
     params.set("invite_token", inviteToken);
   }
 
+  // Call the backend OAuth init endpoint to get the provider auth URL
+  const response = await apiRequest<{ auth_url: string; state: string }>(
+    `/api/v1/auth/oauth/${provider}?${params.toString()}`
+  );
+
+  // Return the provider's auth URL for the frontend to redirect to
   return {
-    redirectUrl: `/auth/callback/${provider}?${params.toString()}`,
+    redirectUrl: response.auth_url,
   };
 }
 

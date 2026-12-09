@@ -113,7 +113,8 @@ export function SignUpClient() {
     setOauthLoading(provider);
     try {
       const result = await startOAuth(provider, "sign_up");
-      router.push(result.redirectUrl);
+      // Use window.location.href for external OAuth redirect
+      window.location.href = result.redirectUrl;
     } catch {
       setOauthLoading(null);
     }
@@ -140,7 +141,7 @@ export function SignUpClient() {
         <p className="text-body text-muted mt-2">{authCopy.signUp.sub}</p>
       </div>
 
-      {/* OAuth providers */}
+      {/* OAuth providers - GitHub only */}
       <div className="flex flex-col gap-3">
         <ProviderButton
           provider="github"
@@ -148,6 +149,7 @@ export function SignUpClient() {
           loading={oauthLoading === "github"}
           disabled={!!oauthLoading || loading}
         />
+        {/* Google and Microsoft OAuth - commented out for now
         <ProviderButton
           provider="google"
           onClick={() => handleOAuth("google")}
@@ -160,11 +162,12 @@ export function SignUpClient() {
           loading={oauthLoading === "microsoft"}
           disabled={!!oauthLoading || loading}
         />
+        */}
       </div>
 
+      {/* Email/Password form - commented out for now
       <Divider />
 
-      {/* Form */}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Field
           label="Full name"
@@ -249,6 +252,7 @@ export function SignUpClient() {
           Create account
         </Button>
       </form>
+      */}
 
       {/* Footer */}
       <p className="text-body text-muted text-center">

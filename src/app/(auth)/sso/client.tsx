@@ -68,7 +68,8 @@ export function SsoClient() {
 
     try {
       const result = await startSso(email.split("@")[1]);
-      router.push(result.redirectUrl);
+      // Use window.location.href for external SSO redirect
+      window.location.href = result.redirectUrl;
     } finally {
       setLoading(false);
     }
