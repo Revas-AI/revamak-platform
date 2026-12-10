@@ -1,15 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Settings } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Settings, LogOut } from "lucide-react";
 import { nav } from "@/lib/mock";
 import { Icon } from "@/components/ui/Icon";
 import { Mark } from "./Mark";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { clearSession } from "@/lib/auth-client";
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    clearSession();
+    router.push("/sign-in");
+  };
 
   return (
     <aside className="hidden xl:flex flex-col w-60 bg-night h-screen sticky top-0">
@@ -59,8 +66,8 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Settings at bottom */}
-      <div className="px-3 pb-5">
+      {/* Settings and Logout at bottom */}
+      <div className="px-3 pb-5 space-y-1">
         <Link
           href="/settings"
           className={`flex items-center gap-3 h-9 px-3 rounded-sm transition-colors ${
@@ -76,6 +83,13 @@ export function Sidebar() {
           />
           <span className="text-body">Settings</span>
         </Link>
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 h-9 px-3 rounded-sm transition-colors text-on-night-muted hover:bg-night-line/50 hover:text-on-night"
+        >
+          <LogOut size={18} strokeWidth={1.75} />
+          <span className="text-body">Sign out</span>
+        </button>
       </div>
     </aside>
   );
