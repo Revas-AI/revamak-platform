@@ -1,17 +1,15 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Plus, GitBranch, Loader2 } from "lucide-react";
+import { Plus, GitBranch, Loader2, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/shell";
-import { Card, SectionHeader, Badge, ListRow, ListRowGroup, DataTable, EmptyState, Modal, ModalFooter } from "@/components/ui";
+import { Card, SectionHeader, Badge, ListRow, ListRowGroup, DataTable, EmptyState, Modal, ModalFooter, Button } from "@/components/ui";
 import { useShowEmpty } from "@/components/dev";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
-import { usePipelines, useMutation, createPipeline, type Pipeline, type CreatePipelineRequest, type PipelineStatus } from "@/lib/api";
-import { pipelines as mockPipelines, type Tone } from "@/lib/mock";
+import { usePipelines, useMutation, createPipeline, type Pipeline, type CreatePipelineRequest } from "@/lib/api";
 
-// Use API or mock data based on environment
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true" || true;
+type Tone = "healthy" | "alert" | "neutral" | "promoted";
 
 // Unified display type for the table
 interface PipelineDisplay {
@@ -24,18 +22,6 @@ interface PipelineDisplay {
   statusLabel: string;
 }
 
-function mapMockToPipelineDisplay(mock: typeof mockPipelines[number]): PipelineDisplay {
-  return {
-    id: mock.name,
-    name: mock.name,
-    slug: mock.name,
-    config: mock.config,
-    lastUpdated: mock.lastSweep,
-    statusTone: mock.status.tone,
-    statusLabel: mock.status.label,
-  };
-}
-
 function mapApiToPipelineDisplay(pipeline: Pipeline): PipelineDisplay {
   const statusTone: Tone = pipeline.status === "active" ? "healthy"
     : pipeline.status === "archived" ? "neutral"
@@ -46,11 +32,35 @@ function mapApiToPipelineDisplay(pipeline: Pipeline): PipelineDisplay {
     id: pipeline.id,
     name: pipeline.name,
     slug: pipeline.slug,
-    config: `${pipeline.base_model} · ${pipeline.quantization}`,
+    config: `${pipeline.base_model} · ${pipeline.quantization || "fp16"}`,
     lastUpdated: new Date(pipeline.updated_at).toLocaleDateString(),
     statusTone,
     statusLabel,
   };
+}
+
+// Skeleton loader for table
+function TableSkeleton({ rows, columns }: { rows: number; columns: number }) {
+  return (
+    <div className="animate-pulse">
+      <div className="flex gap-4 px-4 py-3 border-b border-line">
+        {Array.from({ length: columns }).map((_, i) => (
+          <div key={i} className="h-4 bg-panel rounded flex-1" />
+        ))}
+      </div>
+      {Array.from({ length: rows }).map((_, rowIndex) => (
+        <div key={rowIndex} className="flex gap-4 px-4 py-4 border-b border-line last:border-b-0">
+          {Array.from({ length: columns }).map((_, colIndex) => (
+            <div
+              key={colIndex}
+              className="h-4 bg-panel rounded flex-1"
+              style={{ maxWidth: colIndex === 0 ? "120px" : undefined }}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function PipelinesPage() {
@@ -58,9 +68,9 @@ export default function PipelinesPage() {
   const { currentWorkspace } = useWorkspace();
   const workspaceId = currentWorkspace?.id || "";
 
-  // API data (disabled when using mock)
+  // API data
   const { data: apiPipelines, isLoading, error, refetch } = usePipelines(workspaceId, undefined, {
-    enabled: !USE_MOCK && !!workspaceId,
+    enabled: !!workspaceId,
   });
 
   // Create pipeline mutation
@@ -72,21 +82,24 @@ export default function PipelinesPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [formData, setFormData] = useState<CreatePipelineRequest>({
     name: "",
+    slug: "",
     description: "",
     base_model: "",
+    quantization: "fp16",
+    context_length: 4096,
     task_type: "generation",
   });
 
   // Transform to unified display type
-  const pipelines: PipelineDisplay[] = USE_MOCK
-    ? mockPipelines.map(mapMockToPipelineDisplay)
-    : (apiPipelines || []).map(mapApiToPipelineDisplay);
+  const pipelines: PipelineDisplay[] = (apiPipelines || []).map(mapApiToPipelineDisplay);
 
   const handleCreatePipeline = useCallback(async () => {
     try {
-      await createMutation.mutate(formData);
+      // Auto-generate slug from name if not provided
+      const slug = formData.slug || formData.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      await createMutation.mutate({ ...formData, slug });
       setShowCreateModal(false);
-      setFormData({ name: "", description: "", base_model: "", task_type: "generation" });
+      setFormData({ name: "", slug: "", description: "", base_model: "", quantization: "fp16", context_length: 4096, task_type: "generation" });
       refetch();
     } catch {
       // Error is handled by the mutation hook
@@ -97,7 +110,7 @@ export default function PipelinesPage() {
     setShowCreateModal(true);
   }, []);
 
-  if (isEmpty || (!USE_MOCK && pipelines.length === 0 && !isLoading)) {
+  if (isEmpty || (pipelines.length === 0 && !isLoading)) {
     return (
       <AppShell
         section="OPTIMIZE"
@@ -140,81 +153,82 @@ export default function PipelinesPage() {
       action={{ label: "New pipeline", icon: Plus, onClick: handleOpenCreateModal }}
     >
       <div className="space-y-6">
-        {/* Loading state */}
-        {isLoading && (
-          <Card className="p-8 flex items-center justify-center">
-            <Loader2 className="w-6 h-6 animate-spin text-muted" />
-          </Card>
-        )}
-
         {/* Error state */}
         {error && (
-          <Card className="p-4 border-alert bg-alert/10">
-            <p className="text-alert">Failed to load pipelines: {error.message}</p>
+          <Card className="p-4 bg-ember-tint border border-ember">
+            <div className="flex items-center gap-2">
+              <AlertCircle size={16} className="text-ember-text" />
+              <p className="text-ember-text">Failed to load pipelines: {error.message}</p>
+            </div>
           </Card>
         )}
 
         {/* Pipelines list */}
-        {!isLoading && !error && (
-          <Card>
-            <SectionHeader
-              title="All pipelines"
-              subtitle={`${pipelines.length} pipelines`}
-            />
+        <Card>
+          <SectionHeader
+            title="All pipelines"
+            subtitle={isLoading ? "Loading..." : `${pipelines.length} pipelines`}
+          />
 
-            {/* Table for desktop/tablet */}
-            <div className="hidden md:block">
-              <DataTable
-                columns={[
-                  {
-                    key: "name",
-                    header: "Pipeline",
-                    className: "w-1/4",
-                    render: (item: PipelineDisplay) => (
-                      <Link href={`/pipelines/${item.slug}`} className="text-ember-text hover:underline">
-                        {item.name}
-                      </Link>
-                    ),
-                  },
-                  {
-                    key: "config",
-                    header: "Config",
-                    render: (item: PipelineDisplay) => item.config,
-                  },
-                  {
-                    key: "lastUpdated",
-                    header: "Last updated",
-                    render: (item: PipelineDisplay) => item.lastUpdated,
-                  },
-                  {
-                    key: "status",
-                    header: "Status",
-                    render: (item: PipelineDisplay) => (
-                      <Badge tone={item.statusTone}>{item.statusLabel}</Badge>
-                    ),
-                  },
-                ]}
-                data={pipelines}
-                keyField="id"
-              />
-            </div>
+          {/* Loading skeleton */}
+          {isLoading ? (
+            <TableSkeleton rows={5} columns={4} />
+          ) : (
+            <>
+              {/* Table for desktop/tablet */}
+              <div className="hidden md:block">
+                <DataTable
+                  columns={[
+                    {
+                      key: "name",
+                      header: "Pipeline",
+                      className: "w-1/4",
+                      render: (item: PipelineDisplay) => (
+                        <Link href={`/pipelines/${item.slug}`} className="text-ember-text hover:underline">
+                          {item.name}
+                        </Link>
+                      ),
+                    },
+                    {
+                      key: "config",
+                      header: "Config",
+                      render: (item: PipelineDisplay) => item.config,
+                    },
+                    {
+                      key: "lastUpdated",
+                      header: "Last updated",
+                      render: (item: PipelineDisplay) => item.lastUpdated,
+                    },
+                    {
+                      key: "status",
+                      header: "Status",
+                      render: (item: PipelineDisplay) => (
+                        <Badge tone={item.statusTone}>{item.statusLabel}</Badge>
+                      ),
+                    },
+                  ]}
+                  data={pipelines}
+                  keyField="id"
+                />
+              </div>
 
-            {/* List rows for phone */}
-            <div className="md:hidden">
-              <ListRowGroup>
-                {pipelines.map((pipeline) => (
-                  <Link key={pipeline.id} href={`/pipelines/${pipeline.slug}`}>
-                    <ListRow
-                      title={pipeline.name}
-                      meta={`${pipeline.config} · ${pipeline.lastUpdated}`}
-                      trailing={<Badge tone={pipeline.statusTone}>{pipeline.statusLabel}</Badge>}
-                    />
-                  </Link>
-                ))}
-              </ListRowGroup>
-            </div>
-          </Card>
-        )}
+              {/* List rows for phone */}
+              <div className="md:hidden">
+                <ListRowGroup>
+                  {pipelines.map((pipeline) => (
+                    <Link key={pipeline.id} href={`/pipelines/${pipeline.slug}`}>
+                      <ListRow
+                        title={pipeline.name}
+                        meta={`${pipeline.config} · ${pipeline.lastUpdated}`}
+                        trailing={<Badge tone={pipeline.statusTone}>{pipeline.statusLabel}</Badge>}
+                      />
+                    </Link>
+                  ))}
+                </ListRowGroup>
+              </div>
+            </>
+          )}
+        </Card>
       </div>
 
       <CreatePipelineModal
@@ -254,53 +268,114 @@ function CreatePipelineModal({
   error,
 }: CreatePipelineModalProps) {
   return (
-    <Modal open={open} title="Create pipeline" onClose={onClose}>
-      <div className="space-y-4">
+    <Modal open={open} title="Create pipeline" onClose={onClose} size="large">
+      <div className="space-y-5">
         {error && (
-          <div className="p-3 bg-alert/10 border border-alert rounded-md">
-            <p className="text-sm text-alert">{error}</p>
+          <div className="p-3 bg-ember-tint border border-ember rounded-sm flex items-start gap-2">
+            <AlertCircle size={16} className="text-ember-text mt-0.5 flex-shrink-0" />
+            <p className="text-body text-ember-text">{error}</p>
           </div>
         )}
 
+        {/* Name */}
         <div>
-          <label className="block text-sm font-medium mb-1">Name</label>
+          <label className="block text-body-small text-muted mb-1.5">
+            Name <span className="text-ember">*</span>
+          </label>
           <input
             type="text"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            className="w-full px-3 py-2 border border-line rounded-md bg-card focus:outline-none focus:ring-2 focus:ring-ember"
-            placeholder="my-pipeline"
+            className="w-full h-10 px-3 bg-card border border-line rounded-sm text-body text-ink focus:outline-none focus:ring-2 focus:ring-ember focus:border-transparent"
+            placeholder="Customer Support Bot"
           />
         </div>
 
+        {/* Slug */}
         <div>
-          <label className="block text-sm font-medium mb-1">Description</label>
+          <label className="block text-body-small text-muted mb-1.5">
+            Slug <span className="text-muted">(auto-generated if empty)</span>
+          </label>
+          <input
+            type="text"
+            value={formData.slug || ""}
+            onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+            className="w-full h-10 px-3 bg-card border border-line rounded-sm text-body text-ink focus:outline-none focus:ring-2 focus:ring-ember focus:border-transparent"
+            placeholder="customer-support-bot"
+          />
+          <p className="text-body-small text-muted mt-1">
+            URL-friendly identifier. Only lowercase letters, numbers, and hyphens.
+          </p>
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className="block text-body-small text-muted mb-1.5">Description</label>
           <textarea
             value={formData.description || ""}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            className="w-full px-3 py-2 border border-line rounded-md bg-card focus:outline-none focus:ring-2 focus:ring-ember"
+            className="w-full px-3 py-2 bg-card border border-line rounded-sm text-body text-ink focus:outline-none focus:ring-2 focus:ring-ember focus:border-transparent"
             placeholder="What does this pipeline do?"
             rows={2}
           />
         </div>
 
+        {/* Base Model */}
         <div>
-          <label className="block text-sm font-medium mb-1">Base Model</label>
+          <label className="block text-body-small text-muted mb-1.5">
+            Base Model <span className="text-ember">*</span>
+          </label>
           <input
             type="text"
             value={formData.base_model}
             onChange={(e) => setFormData({ ...formData, base_model: e.target.value })}
-            className="w-full px-3 py-2 border border-line rounded-md bg-card focus:outline-none focus:ring-2 focus:ring-ember"
+            className="w-full h-10 px-3 bg-card border border-line rounded-sm text-body text-ink focus:outline-none focus:ring-2 focus:ring-ember focus:border-transparent"
             placeholder="meta-llama/Llama-3.1-8B-Instruct"
           />
         </div>
 
+        {/* Two columns for Quantization and Context Length */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-body-small text-muted mb-1.5">Quantization</label>
+            <select
+              value={formData.quantization || "fp16"}
+              onChange={(e) => setFormData({ ...formData, quantization: e.target.value as "fp16" | "int8" | "int4" | "awq" | "gptq" })}
+              className="w-full h-10 px-3 bg-card border border-line rounded-sm text-body text-ink focus:outline-none focus:ring-2 focus:ring-ember"
+            >
+              <option value="fp16">FP16 (Full Precision)</option>
+              <option value="int8">INT8</option>
+              <option value="int4">INT4</option>
+              <option value="awq">AWQ</option>
+              <option value="gptq">GPTQ</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-body-small text-muted mb-1.5">Context Length</label>
+            <select
+              value={formData.context_length || 4096}
+              onChange={(e) => setFormData({ ...formData, context_length: parseInt(e.target.value) })}
+              className="w-full h-10 px-3 bg-card border border-line rounded-sm text-body text-ink focus:outline-none focus:ring-2 focus:ring-ember"
+            >
+              <option value={2048}>2,048 tokens</option>
+              <option value={4096}>4,096 tokens</option>
+              <option value={8192}>8,192 tokens</option>
+              <option value={16384}>16,384 tokens</option>
+              <option value={32768}>32,768 tokens</option>
+              <option value={65536}>65,536 tokens</option>
+              <option value={131072}>131,072 tokens</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Task Type */}
         <div>
-          <label className="block text-sm font-medium mb-1">Task Type</label>
+          <label className="block text-body-small text-muted mb-1.5">Task Type</label>
           <select
             value={formData.task_type}
             onChange={(e) => setFormData({ ...formData, task_type: e.target.value as "generation" | "classification" | "embedding" })}
-            className="w-full px-3 py-2 border border-line rounded-md bg-card focus:outline-none focus:ring-2 focus:ring-ember"
+            className="w-full h-10 px-3 bg-card border border-line rounded-sm text-body text-ink focus:outline-none focus:ring-2 focus:ring-ember"
           >
             <option value="generation">Generation</option>
             <option value="classification">Classification</option>
@@ -310,13 +385,20 @@ function CreatePipelineModal({
       </div>
 
       <ModalFooter onCancel={onClose}>
-        <button
+        <Button
+          variant="primary"
           onClick={onSubmit}
           disabled={isLoading || !formData.name || !formData.base_model}
-          className="px-4 py-2 bg-ember text-white rounded-md hover:bg-ember/90 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isLoading ? "Creating..." : "Create pipeline"}
-        </button>
+          {isLoading ? (
+            <>
+              <Loader2 size={16} className="animate-spin" />
+              Creating...
+            </>
+          ) : (
+            "Create pipeline"
+          )}
+        </Button>
       </ModalFooter>
     </Modal>
   );

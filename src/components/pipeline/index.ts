@@ -29,3 +29,9 @@ export {
   DeleteSweepSpaceModal,
   SweepSpaceDetailModal,
 } from "./SweepSpaceModal";
+export {
+  WeightCacheTable,
+  WarmCacheModal,
+  InvalidateCacheModal,
+  CacheDetailModal,
+} from "./WeightCacheModal";

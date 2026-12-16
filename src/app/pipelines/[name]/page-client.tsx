@@ -18,6 +18,10 @@ import {
   Power,
   Trash2,
   GitCompare,
+  HardDrive,
+  Zap,
+  AlertCircle,
+  Cpu,
 } from "lucide-react";
 import { AppShell } from "@/components/shell";
 import { Card, EmptyState, Modal, ModalFooter, Button, Badge, Toggle, SectionHeader, DataTable } from "@/components/ui";
@@ -41,6 +45,9 @@ import {
   ExpandSweepModal,
   DeleteSweepSpaceModal,
   SweepSpaceDetailModal,
+  WeightCacheTable,
+  WarmCacheModal,
+  InvalidateCacheModal,
 } from "@/components/pipeline";
 import { useShowEmpty } from "@/components/dev";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
@@ -53,6 +60,7 @@ import {
   usePipelineGuardrails,
   usePipelinePromptTemplates,
   useSweepSpaces,
+  useWeightCaches,
   createPipelineVersion,
   updatePipelineSpec,
   archivePipeline,
@@ -60,7 +68,11 @@ import {
   deletePipeline,
   setCurrentVersion,
   comparePipelineVersions,
+  estimateMemory,
+  warmCache,
+  invalidateCache,
   useMutation,
+  formatCacheSize,
   type Pipeline,
   type PipelineVersion,
   type PipelineSpec,
@@ -68,12 +80,14 @@ import {
   type Guardrail,
   type PromptTemplate,
   type SweepSpace,
+  type WeightCache,
+  type MemoryEstimate,
   type CreatePipelineVersionRequest,
 } from "@/lib/api";
 import { getRangeForNode, getNodeAtLine, parseYaml } from "@/lib/spec";
 
 type ViewMode = "Canvas" | "Split" | "Code";
-type TabId = "config" | "versions" | "lora" | "guardrails" | "prompts" | "sweeps";
+type TabId = "config" | "versions" | "lora" | "guardrails" | "prompts" | "sweeps" | "cache";
 
 type RunStep = {
   id: string;
@@ -96,6 +110,7 @@ const tabs: { id: TabId; label: string; icon: React.ElementType }[] = [
   { id: "guardrails", label: "Guardrails", icon: Shield },
   { id: "prompts", label: "Prompts", icon: FileCode },
   { id: "sweeps", label: "Sweeps", icon: GitBranch },
+  { id: "cache", label: "Cache", icon: HardDrive },
 ];
 
 export function PipelinePageClient() {
@@ -139,6 +154,11 @@ export function PipelinePageClient() {
   const { data: guardrails, isLoading: guardrailsLoading, refetch: refetchGuardrails } = usePipelineGuardrails(workspaceId, pipeline?.id || "", { enabled: !!workspaceId && !!pipeline?.id });
   const { data: prompts, isLoading: promptsLoading, refetch: refetchPrompts } = usePipelinePromptTemplates(workspaceId, pipeline?.id || "", { enabled: !!workspaceId && !!pipeline?.id });
   const { data: sweepSpaces, isLoading: sweepsLoading, refetch: refetchSweepSpaces } = useSweepSpaces(workspaceId, pipeline?.id || "", { enabled: !!workspaceId && !!pipeline?.id });
+  const { data: weightCaches, isLoading: cachesLoading, refetch: refetchCaches } = useWeightCaches(workspaceId, undefined, { enabled: !!workspaceId });
+
+  // Memory estimate state
+  const [memoryEstimate, setMemoryEstimate] = useState<MemoryEstimate | null>(null);
+  const [memoryLoading, setMemoryLoading] = useState(false);
 
   // Mutations
   const createVersionMutation = useMutation<PipelineVersion, CreatePipelineVersionRequest>((data) =>
@@ -325,6 +345,88 @@ export function PipelinePageClient() {
   const handleSweepSuccess = () => {
     refetchSweepSpaces();
   };
+
+  // Weight cache modal state
+  const [showWarmCache, setShowWarmCache] = useState(false);
+  const [showInvalidateCache, setShowInvalidateCache] = useState(false);
+  const [selectedCache, setSelectedCache] = useState<WeightCache | null>(null);
+  const [warmingTargets, setWarmingTargets] = useState<Set<string>>(new Set());
+  const [invalidatingTargets, setInvalidatingTargets] = useState<Set<string>>(new Set());
+
+  // Filter caches for this pipeline
+  const pipelineCaches = useMemo(() => {
+    if (!weightCaches || !pipeline?.id) return [];
+    return weightCaches.filter(c => c.pipeline_id === pipeline.id);
+  }, [weightCaches, pipeline?.id]);
+
+  const handleWarmCache = async (targetId: string) => {
+    if (!pipeline?.id) return;
+    setWarmingTargets(prev => new Set(prev).add(targetId));
+    try {
+      await warmCache(workspaceId, pipeline.id, targetId);
+      refetchCaches();
+    } catch (err) {
+      console.error("Failed to warm cache:", err);
+    } finally {
+      setWarmingTargets(prev => {
+        const next = new Set(prev);
+        next.delete(targetId);
+        return next;
+      });
+    }
+  };
+
+  const handleInvalidateCache = async (targetId: string) => {
+    if (!pipeline?.id) return;
+    setInvalidatingTargets(prev => new Set(prev).add(targetId));
+    try {
+      await invalidateCache(workspaceId, pipeline.id, targetId);
+      refetchCaches();
+    } catch (err) {
+      console.error("Failed to invalidate cache:", err);
+    } finally {
+      setInvalidatingTargets(prev => {
+        const next = new Set(prev);
+        next.delete(targetId);
+        return next;
+      });
+    }
+  };
+
+  const handleCacheSuccess = () => {
+    refetchCaches();
+  };
+
+  // Delete pipeline modal state
+  const [showDeletePipeline, setShowDeletePipeline] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDeletePipeline = async () => {
+    if (!pipeline?.id) return;
+    setIsDeleting(true);
+    try {
+      await deletePipeline(workspaceId, pipeline.id);
+      // Redirect to pipelines list after deletion
+      window.location.href = "/pipelines";
+    } catch (err) {
+      console.error("Failed to delete pipeline:", err);
+      setIsDeleting(false);
+    }
+  };
+
+  // Load memory estimate
+  const loadMemoryEstimate = useCallback(async () => {
+    if (!pipeline?.id) return;
+    setMemoryLoading(true);
+    try {
+      const estimate = await estimateMemory(workspaceId, pipeline.id);
+      setMemoryEstimate(estimate);
+    } catch (err) {
+      console.error("Failed to load memory estimate:", err);
+    } finally {
+      setMemoryLoading(false);
+    }
+  }, [workspaceId, pipeline?.id]);
 
   const handleValidate = async () => {
     setShowValidate(true);
@@ -565,6 +667,16 @@ export function PipelinePageClient() {
               <Button variant="secondary" icon={Archive} onClick={handleArchive}>
                 Archive
               </Button>
+            )}
+            {pipelineStatus === "archived" && (
+              <>
+                <Button variant="secondary" icon={Power} onClick={handleActivate}>
+                  Reactivate
+                </Button>
+                <Button variant="ember" icon={Trash2} onClick={() => setShowDeletePipeline(true)}>
+                  Delete
+                </Button>
+              </>
             )}
             <Button
               variant="secondary"
@@ -842,6 +954,113 @@ export function PipelinePageClient() {
                 <SweepSpacesTable
                   sweepSpaces={sweepSpaces}
                   onRowClick={handleSweepSpaceClick}
+                />
+              )}
+            </Card>
+          </div>
+        )}
+
+        {activeTab === "cache" && (
+          <div className="flex-1 p-4 overflow-auto">
+            {/* Memory Estimate Card */}
+            <Card className="mb-4">
+              <SectionHeader
+                title="Memory Estimate"
+                subtitle="Estimated GPU memory requirements"
+                trailing={
+                  <Button
+                    variant="secondary"
+                    icon={Cpu}
+                    onClick={loadMemoryEstimate}
+                    disabled={memoryLoading}
+                  >
+                    {memoryLoading ? "Loading..." : "Calculate"}
+                  </Button>
+                }
+              />
+              {memoryEstimate ? (
+                <div className="p-4">
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="p-4 bg-panel rounded-sm">
+                      <p className="text-body-small text-muted mb-1">Total Memory</p>
+                      <p className="text-heading-2 text-ember-text">
+                        {memoryEstimate.memory_gb.toFixed(1)} GB
+                      </p>
+                    </div>
+                    <div className="p-4 bg-panel rounded-sm">
+                      <p className="text-body-small text-muted mb-1">Quantization Multiplier</p>
+                      <p className="text-heading-2 text-ink">
+                        {memoryEstimate.quantization_multiplier}x
+                      </p>
+                    </div>
+                    <div className="p-4 bg-panel rounded-sm">
+                      <p className="text-body-small text-muted mb-1">Recommended GPU</p>
+                      <p className="text-heading-2 text-ink">
+                        {memoryEstimate.recommended_gpu || "—"}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-body-small text-muted mt-3">
+                    Raw memory: {formatCacheSize(memoryEstimate.memory_bytes)}
+                  </p>
+                </div>
+              ) : (
+                <div className="p-8 text-center">
+                  <Cpu size={32} className="mx-auto mb-2 text-muted" />
+                  <p className="text-body text-muted">Click "Calculate" to estimate memory requirements</p>
+                </div>
+              )}
+            </Card>
+
+            {/* Weight Caches Card */}
+            <Card>
+              <SectionHeader
+                title="Weight Caches"
+                subtitle={`${pipelineCaches.length} cached targets`}
+                trailing={
+                  <Button
+                    variant="secondary"
+                    icon={Zap}
+                    onClick={() => {
+                      if (pipeline?.id) {
+                        handleWarmCache(pipeline.id);
+                      }
+                    }}
+                    disabled={!pipeline?.id || warmingTargets.has(pipeline?.id || "")}
+                  >
+                    Warm all
+                  </Button>
+                }
+              />
+              {cachesLoading ? (
+                <TableSkeleton rows={3} columns={5} />
+              ) : pipelineCaches.length === 0 ? (
+                <div className="p-8">
+                  <EmptyState
+                    icon={HardDrive}
+                    title="No cached weights"
+                    description="Model weights will be cached automatically when the pipeline runs. You can also warm the cache manually."
+                    action={{
+                      label: "Warm cache",
+                      icon: Zap,
+                      onClick: () => {
+                        if (pipeline?.id) {
+                          handleWarmCache(pipeline.id);
+                        }
+                      },
+                    }}
+                  />
+                </div>
+              ) : (
+                <WeightCacheTable
+                  workspaceId={workspaceId}
+                  pipelineId={pipeline?.id || ""}
+                  caches={pipelineCaches}
+                  isLoading={cachesLoading}
+                  onWarm={handleWarmCache}
+                  onInvalidate={handleInvalidateCache}
+                  warmingTargets={warmingTargets}
+                  invalidatingTargets={invalidatingTargets}
                 />
               )}
             </Card>
@@ -1376,6 +1595,102 @@ export function PipelinePageClient() {
           />
         </>
       )}
+
+      {/* Weight Cache Modals */}
+      {selectedCache && (
+        <>
+          <WarmCacheModal
+            open={showWarmCache}
+            onClose={() => {
+              setShowWarmCache(false);
+              setSelectedCache(null);
+            }}
+            workspaceId={workspaceId}
+            pipelineId={pipeline?.id || ""}
+            cache={selectedCache}
+            onSuccess={handleCacheSuccess}
+          />
+
+          <InvalidateCacheModal
+            open={showInvalidateCache}
+            onClose={() => {
+              setShowInvalidateCache(false);
+              setSelectedCache(null);
+            }}
+            workspaceId={workspaceId}
+            pipelineId={pipeline?.id || ""}
+            cache={selectedCache}
+            onSuccess={handleCacheSuccess}
+          />
+        </>
+      )}
+
+      {/* Delete Pipeline Confirmation Modal */}
+      <Modal
+        open={showDeletePipeline}
+        onClose={() => setShowDeletePipeline(false)}
+        title="Delete pipeline"
+      >
+        <div className="space-y-4">
+          <p className="text-body text-ink">
+            Are you sure you want to delete <strong>{pipeline?.name}</strong>?
+          </p>
+
+          <Card className="bg-ember-tint border-ember/20">
+            <div className="flex items-start gap-3">
+              <AlertCircle size={20} className="text-ember-text flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-body-strong text-ember-text">This action cannot be undone</p>
+                <p className="text-body-small text-ember-text mt-1">
+                  All versions, configurations, LoRA adapters, guardrails, prompt templates,
+                  and sweep spaces associated with this pipeline will be permanently deleted.
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="bg-panel">
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-body-small text-muted">Pipeline</span>
+                <span className="text-body text-ink">{pipeline?.name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-body-small text-muted">Slug</span>
+                <code className="text-body text-ink">{pipeline?.slug}</code>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-body-small text-muted">Status</span>
+                <Badge tone={pipeline?.status === "active" ? "healthy" : "neutral"}>
+                  {pipeline?.status}
+                </Badge>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-body-small text-muted">Versions</span>
+                <span className="text-body text-ink">{versions?.length || 0}</span>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        <ModalFooter onCancel={() => setShowDeletePipeline(false)}>
+          <Button
+            variant="ember"
+            icon={Trash2}
+            onClick={handleDeletePipeline}
+            disabled={isDeleting}
+          >
+            {isDeleting ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                Deleting...
+              </>
+            ) : (
+              "Delete pipeline"
+            )}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </AppShell>
   );
 }
