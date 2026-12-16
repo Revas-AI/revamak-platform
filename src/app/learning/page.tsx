@@ -742,7 +742,7 @@ export default function LearningPage() {
               <Card className={selectedComparison.results.winner === "A" ? "border-healthy" : ""}>
                 <div className="p-4 text-center">
                   {selectedComparison.results.winner === "A" && (
-                    <Badge tone="healthy" className="mb-2">Winner</Badge>
+                    <div className="mb-2"><Badge tone="healthy">Winner</Badge></div>
                   )}
                   <p className="text-body-strong text-ink">{selectedComparison.modelA.name}</p>
                   <p className="text-number-large text-ink mt-2">{selectedComparison.results.modelAScore}%</p>
@@ -752,7 +752,7 @@ export default function LearningPage() {
               <Card className={selectedComparison.results.winner === "B" ? "border-healthy" : ""}>
                 <div className="p-4 text-center">
                   {selectedComparison.results.winner === "B" && (
-                    <Badge tone="healthy" className="mb-2">Winner</Badge>
+                    <div className="mb-2"><Badge tone="healthy">Winner</Badge></div>
                   )}
                   <p className="text-body-strong text-ink">{selectedComparison.modelB.name}</p>
                   <p className="text-number-large text-ink mt-2">{selectedComparison.results.modelBScore}%</p>
