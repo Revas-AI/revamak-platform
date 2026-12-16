@@ -113,7 +113,7 @@ export function ModalStepper({ steps, current }: StepperProps) {
             key={i}
             className={`w-8 h-8 rounded-full flex items-center justify-center text-body-strong ${
               isCompleted
-                ? "bg-ink text-on-night"
+                ? "bg-ink text-paper"
                 : isCurrent
                 ? "bg-ember text-white"
                 : "bg-panel text-muted"

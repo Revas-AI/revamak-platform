@@ -1,52 +1,126 @@
 @import "tailwindcss";
 
-/* Revamak design tokens — Tailwind CSS v4 */
-@theme {
-  /* Surfaces (light) */
-  --color-paper: #F5F4EF;        /* app background */
-  --color-panel: #EBE9E2;        /* inset blocks, metric tiles */
-  --color-card: #FBFAF6;         /* cards */
-  --color-line: #D6D2C8;         /* borders, row dividers */
+/* Enable class-based dark mode in Tailwind v4 */
+@custom-variant dark (&:where(.dark, .dark *));
 
-  /* Text */
-  --color-ink: #17171A;          /* primary text, primary buttons */
-  --color-muted: #57554F;        /* secondary text */
-  --color-subtle: #7A6B5F;       /* tertiary / captions */
-
-  /* Brand accent */
-  --color-ember: #D2572B;        /* winners, primary CTA, alert outline, chart highlight */
-  --color-ember-text: #AE431D;   /* ember used as text on light surfaces (AA contrast) */
-  --color-ember-tint: #F6E3DA;   /* selected rows, alert background, promoted badge */
-
-  /* Status */
+/* Dynamic theme colors - these change based on .dark class */
+:root {
+  --color-paper: #F5F4EF;
+  --color-panel: #EBE9E2;
+  --color-card: #FBFAF6;
+  --color-line: #D6D2C8;
+  --color-ink: #17171A;
+  --color-muted: #57554F;
+  --color-subtle: #7A6B5F;
+  --color-ember: #D2572B;
+  --color-ember-text: #AE431D;
+  --color-ember-tint: #F6E3DA;
   --color-healthy: #3E7C6B;
   --color-healthy-tint: #DCEBE5;
-  --color-neutral-dot: #C9C5BB;  /* neutral status dot, failed/ignored chart marks */
+  --color-neutral-dot: #C9C5BB;
+  --color-grid: #E3E0D7;
+  --color-axis: #B9B5AB;
+}
 
-  /* Night (sidebar, rail, winner band) */
+.dark {
+  --color-paper: #0D0D0F;
+  --color-panel: #161618;
+  --color-card: #1C1C1F;
+  --color-line: #2A2A2E;
+  --color-ink: #EEECE6;
+  --color-muted: #A8A59E;
+  --color-subtle: #7A7872;
+  --color-ember: #E86B42;
+  --color-ember-text: #F08A66;
+  --color-ember-tint: #2D1F1A;
+  --color-healthy: #4E9A87;
+  --color-healthy-tint: #1A2D27;
+  --color-neutral-dot: #4A4844;
+  --color-grid: #252528;
+  --color-axis: #3A3A3E;
+}
+
+/* Static Tailwind theme tokens (non-color) */
+@theme {
+  /* Static colors - sidebar doesn't change with theme */
   --color-night: #141416;
   --color-night-panel: #1F1F23;
-  --color-night-line: #35353B;   /* active nav item background */
+  --color-night-line: #35353B;
   --color-on-night: #EEECE6;
   --color-on-night-muted: #A8A59E;
 
-  /* Chart-only greys */
-  --color-grid: #E3E0D7;
-  --color-axis: #B9B5AB;
-
   /* Radius */
-  --radius-sm: 8px;              /* buttons, badges, selected rows, metric tiles */
-  --radius-md: 12px;             /* cards */
-  --radius-lg: 20px;             /* sheets, large panels */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
 
-  /* Fonts (variables set by next/font in layout.tsx) */
+  /* Fonts */
   --font-brand: var(--font-unbounded), sans-serif;
   --font-display: var(--font-space-grotesk), sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
-  --breakpoint-md: 48rem;        /* 768px tablet */
-  --breakpoint-xl: 80rem;        /* 1280px desktop */
+  --breakpoint-md: 48rem;
+  --breakpoint-xl: 80rem;
+}
+
+/* Dynamic color utilities - manually defined to use CSS variables */
+@layer utilities {
+  /* Background colors */
+  .bg-paper { background-color: var(--color-paper); }
+  .bg-panel { background-color: var(--color-panel); }
+  .bg-card { background-color: var(--color-card); }
+  .bg-line { background-color: var(--color-line); }
+  .bg-ink { background-color: var(--color-ink); }
+  .bg-muted { background-color: var(--color-muted); }
+  .bg-subtle { background-color: var(--color-subtle); }
+  .bg-ember { background-color: var(--color-ember); }
+  .bg-ember-text { background-color: var(--color-ember-text); }
+  .bg-ember-tint { background-color: var(--color-ember-tint); }
+  .bg-healthy { background-color: var(--color-healthy); }
+  .bg-healthy-tint { background-color: var(--color-healthy-tint); }
+  .bg-neutral-dot { background-color: var(--color-neutral-dot); }
+  .bg-grid { background-color: var(--color-grid); }
+  .bg-axis { background-color: var(--color-axis); }
+
+  /* Text colors */
+  .text-paper { color: var(--color-paper); }
+  .text-panel { color: var(--color-panel); }
+  .text-card { color: var(--color-card); }
+  .text-line { color: var(--color-line); }
+  .text-ink { color: var(--color-ink); }
+  .text-muted { color: var(--color-muted); }
+  .text-subtle { color: var(--color-subtle); }
+  .text-ember { color: var(--color-ember); }
+  .text-ember-text { color: var(--color-ember-text); }
+  .text-ember-tint { color: var(--color-ember-tint); }
+  .text-healthy { color: var(--color-healthy); }
+  .text-healthy-tint { color: var(--color-healthy-tint); }
+  .text-neutral-dot { color: var(--color-neutral-dot); }
+  .text-grid { color: var(--color-grid); }
+  .text-axis { color: var(--color-axis); }
+
+  /* Border colors */
+  .border-paper { border-color: var(--color-paper); }
+  .border-panel { border-color: var(--color-panel); }
+  .border-card { border-color: var(--color-card); }
+  .border-line { border-color: var(--color-line); }
+  .border-ink { border-color: var(--color-ink); }
+  .border-muted { border-color: var(--color-muted); }
+  .border-subtle { border-color: var(--color-subtle); }
+  .border-ember { border-color: var(--color-ember); }
+  .border-ember-text { border-color: var(--color-ember-text); }
+  .border-ember-tint { border-color: var(--color-ember-tint); }
+  .border-healthy { border-color: var(--color-healthy); }
+  .border-healthy-tint { border-color: var(--color-healthy-tint); }
+
+  /* Ring colors */
+  .ring-ember { --tw-ring-color: var(--color-ember); }
+  .ring-healthy { --tw-ring-color: var(--color-healthy); }
+  .ring-line { --tw-ring-color: var(--color-line); }
+
+  /* Focus ring offset */
+  .ring-offset-paper { --tw-ring-offset-color: var(--color-paper); }
 }
 
 /* Text styles — mirror the Figma text styles */
@@ -64,7 +138,55 @@
 }
 
 body {
-  background: var(--color-paper);
+  background-color: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Custom scrollbar for dark sidebar */
+.scrollbar-dark::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollbar-dark::-webkit-scrollbar-track {
+  background: var(--color-night);
+}
+
+.scrollbar-dark::-webkit-scrollbar-thumb {
+  background: var(--color-night-line);
+  border-radius: 3px;
+}
+
+.scrollbar-dark::-webkit-scrollbar-thumb:hover {
+  background: var(--color-on-night-muted);
+}
+
+.scrollbar-dark {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-night-line) var(--color-night);
+}
+
+/* Global scrollbar for dark mode */
+.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: var(--color-panel);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+}
+
+.dark * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) var(--color-panel);
 }

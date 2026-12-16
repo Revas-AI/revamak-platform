@@ -97,7 +97,7 @@ export function OAuthConsentClient() {
           {/* Signed in as */}
           <div className="flex items-center gap-3 p-3 bg-panel rounded-sm">
             <div className="w-10 h-10 rounded-full bg-ink flex items-center justify-center">
-              <span className="text-on-night font-medium">A</span>
+              <span className="text-paper font-medium">A</span>
             </div>
             <div className="flex-1">
               <p className="text-body-strong text-ink">Ama Owusu</p>

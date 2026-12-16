@@ -139,7 +139,7 @@ export default function SettingsPage() {
               onClick={() => setActiveSection(section)}
               className={`px-4 py-2 rounded-full text-body-small font-medium whitespace-nowrap transition-colors ${
                 activeSection === section
-                  ? "bg-ink text-on-night"
+                  ? "bg-ink text-paper"
                   : "border border-line text-ink hover:bg-panel"
               }`}
             >

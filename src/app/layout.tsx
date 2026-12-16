@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Unbounded, Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
 import { DevToolbar } from "@/components/dev";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { WorkspaceProvider } from "@/components/providers/WorkspaceProvider";
 import "./globals.css";
 
 const unbounded = Unbounded({
@@ -40,8 +42,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-paper text-ink font-sans" suppressHydrationWarning>
-        {children}
-        <DevToolbar />
+        <ThemeProvider>
+          <WorkspaceProvider>
+            {children}
+            <DevToolbar />
+          </WorkspaceProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

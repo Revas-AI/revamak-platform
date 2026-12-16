@@ -337,7 +337,7 @@ function ReportEditorContent() {
           </div>
 
           {/* Center: Document preview */}
-          <Card className="bg-white min-h-[600px]">
+          <Card className="bg-card min-h-[600px]">
             <div className="max-w-[760px] mx-auto p-8">
               {/* Logo placeholder */}
               <div className="w-32 h-8 bg-panel rounded mb-8" />

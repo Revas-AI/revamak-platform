@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Mark } from "./Mark";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { clearSession } from "@/lib/auth-client";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -32,7 +33,7 @@ export function Sidebar() {
       <WorkspaceSwitcher />
 
       {/* Nav groups */}
-      <nav className="flex-1 px-3 overflow-y-auto">
+      <nav className="flex-1 px-3 overflow-y-auto scrollbar-dark">
         {nav.map((group) => (
           <div key={group.group} className="mb-6">
             <span className="text-label-mono text-on-night-muted px-3 mb-2 block">
@@ -66,30 +67,36 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Settings and Logout at bottom */}
-      <div className="px-3 pb-5 space-y-1">
-        <Link
-          href="/settings"
-          className={`flex items-center gap-3 h-9 px-3 rounded-sm transition-colors ${
-            pathname.startsWith("/settings")
-              ? "bg-night-line text-on-night"
-              : "text-on-night-muted hover:bg-night-line/50 hover:text-on-night"
-          }`}
-        >
-          <Settings
-            size={18}
-            strokeWidth={1.75}
-            className={pathname.startsWith("/settings") ? "text-ember" : ""}
-          />
-          <span className="text-body">Settings</span>
-        </Link>
-        <button
-          onClick={handleLogout}
-          className="w-full flex items-center gap-3 h-9 px-3 rounded-sm transition-colors text-on-night-muted hover:bg-night-line/50 hover:text-on-night"
-        >
-          <LogOut size={18} strokeWidth={1.75} />
-          <span className="text-body">Sign out</span>
-        </button>
+      {/* Theme toggle and bottom actions */}
+      <div className="px-3 pb-5 space-y-3">
+        <div className="px-3">
+          <span className="text-label-mono text-on-night-muted block mb-2">Theme</span>
+          <ThemeToggle />
+        </div>
+        <div className="space-y-1">
+          <Link
+            href="/settings"
+            className={`flex items-center gap-3 h-9 px-3 rounded-sm transition-colors ${
+              pathname.startsWith("/settings")
+                ? "bg-night-line text-on-night"
+                : "text-on-night-muted hover:bg-night-line/50 hover:text-on-night"
+            }`}
+          >
+            <Settings
+              size={18}
+              strokeWidth={1.75}
+              className={pathname.startsWith("/settings") ? "text-ember" : ""}
+            />
+            <span className="text-body">Settings</span>
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 h-9 px-3 rounded-sm transition-colors text-on-night-muted hover:bg-night-line/50 hover:text-on-night"
+          >
+            <LogOut size={18} strokeWidth={1.75} />
+            <span className="text-body">Sign out</span>
+          </button>
+        </div>
       </div>
     </aside>
   );

@@ -19,7 +19,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const variantStyles = {
-      primary: "bg-ink text-on-night hover:bg-night-panel",
+      primary: "bg-ink text-paper hover:opacity-90",
       ember: "bg-ember text-white hover:brightness-95",
       secondary: "bg-card text-ink border border-line hover:bg-panel",
     };

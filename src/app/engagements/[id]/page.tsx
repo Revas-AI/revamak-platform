@@ -375,7 +375,7 @@ function EngagementDetailContent() {
             return (
               <div key={stage} className="flex items-center">
                 <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-body-small font-medium ${
-                  isCurrent ? "bg-ember text-white" : isPast ? "bg-ink text-on-night" : "bg-panel text-muted"
+                  isCurrent ? "bg-ember text-white" : isPast ? "bg-ink text-paper" : "bg-panel text-muted"
                 }`}>
                   {isPast && <Check size={14} />}
                   {stageLabel[stage]}

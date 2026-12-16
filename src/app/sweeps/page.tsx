@@ -2,18 +2,257 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Plus, ArrowRight, SlidersHorizontal, Copy, Check } from "lucide-react";
+import {
+  Plus,
+  ArrowRight,
+  SlidersHorizontal,
+  Copy,
+  Check,
+  Loader2,
+  Pause,
+  Square,
+  Play,
+  Zap,
+  TrendingDown,
+  AlertTriangle,
+} from "lucide-react";
 import { AppShell } from "@/components/shell";
-import { Card, SectionHeader, Badge, Button, ListRow, ListRowGroup, DataTable, EmptyState, Modal, ModalFooter, ModalStepper } from "@/components/ui";
+import {
+  Card,
+  SectionHeader,
+  Badge,
+  Button,
+  ListRow,
+  ListRowGroup,
+  DataTable,
+  EmptyState,
+  Modal,
+  ModalFooter,
+  ModalStepper,
+  Toggle,
+} from "@/components/ui";
 import { ConfigBarChart } from "@/components/charts";
 import { useShowEmpty } from "@/components/dev";
-import { sweep, sweepResults, pipelines } from "@/lib/mock";
+import {
+  sweep,
+  sweepResults,
+  pipelines,
+  activeSweepRun,
+  earlyStoppingDefaults,
+  type SweepRun,
+  type ConfigProgress,
+  type EarlyStoppingStatus,
+} from "@/lib/mock";
 
 // Sweep options
 const quantOptions = ["fp16", "fp8", "awq", "int4"];
 const batchOptions = ["32", "64", "128"];
 const specDecodeOptions = ["off", "on"];
 const gpuOptions = ["L40S", "A100", "H100", "Jetson Orin"];
+
+// Status badge colors
+const statusColors: Record<EarlyStoppingStatus, "healthy" | "alert" | "neutral" | "promoted"> = {
+  monitoring: "neutral",
+  at_risk: "promoted",
+  stopped: "alert",
+  completed: "healthy",
+  predicted_winner: "healthy",
+};
+
+const statusLabels: Record<EarlyStoppingStatus, string> = {
+  monitoring: "Monitoring",
+  at_risk: "At Risk",
+  stopped: "Stopped",
+  completed: "Completed",
+  predicted_winner: "Leading",
+};
+
+// Active Sweep Banner Component
+function ActiveSweepBanner({
+  run,
+  onPause,
+  onStopAll,
+  onResume,
+}: {
+  run: SweepRun;
+  onPause: () => void;
+  onStopAll: () => void;
+  onResume: () => void;
+}) {
+  const totalProgress =
+    run.configProgress.reduce((sum, c) => sum + c.progress, 0) / run.totalConfigs;
+  const runningConfigs = run.configProgress.filter(
+    (c) => c.earlyStoppingStatus !== "stopped" && c.earlyStoppingStatus !== "completed"
+  ).length;
+
+  return (
+    <Card className="border-2 border-ember bg-ember-tint/30">
+      <div className="p-4">
+        {/* Header: Running indicator + controls */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+          <div className="flex items-center gap-3">
+            {run.status === "running" ? (
+              <Loader2 size={24} className="animate-spin text-ember" />
+            ) : (
+              <Pause size={24} className="text-muted" />
+            )}
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-body-strong text-ink">
+                  Sweep {run.status === "running" ? "running" : "paused"}: {run.model}
+                </h3>
+                {run.earlyStoppingEnabled && (
+                  <Badge tone="promoted">Smart stopping</Badge>
+                )}
+              </div>
+              <p className="text-body-small text-muted">
+                {run.completedConfigs} completed · {run.stoppedConfigs} stopped early ·{" "}
+                {runningConfigs} running · Est. {run.estimatedTimeRemaining} remaining
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            {run.status === "running" ? (
+              <>
+                <Button variant="secondary" icon={Pause} onClick={onPause}>
+                  Pause
+                </Button>
+                <Button variant="ember" icon={Square} onClick={onStopAll}>
+                  Stop all
+                </Button>
+              </>
+            ) : (
+              <Button variant="primary" icon={Play} onClick={onResume}>
+                Resume
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Progress bar */}
+        <div className="h-3 bg-panel rounded-full overflow-hidden mb-4">
+          <div
+            className="h-full bg-ember rounded-full transition-all duration-500"
+            style={{ width: `${totalProgress}%` }}
+          />
+        </div>
+
+        {/* Stats row */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div>
+            <p className="text-label-mono text-muted">CURRENT BEST</p>
+            <p className="text-body-strong text-ink">{run.currentBest.config}</p>
+          </div>
+          <div>
+            <p className="text-label-mono text-muted">COST</p>
+            <p className="text-number-medium text-healthy">${run.currentBest.cost.toFixed(2)}</p>
+          </div>
+          <div>
+            <p className="text-label-mono text-muted">QUALITY</p>
+            <p className="text-number-medium text-ink">{run.currentBest.quality.toFixed(1)}%</p>
+          </div>
+          <div>
+            <p className="text-label-mono text-muted">COMPUTE SAVED</p>
+            <p className="text-number-medium text-healthy flex items-center gap-1">
+              <Zap size={16} />$
+              {run.computeSavedTotal.toFixed(2)}
+            </p>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// Config Progress Card Component
+function ConfigProgressCard({
+  config,
+  onStop,
+}: {
+  config: ConfigProgress;
+  onStop: () => void;
+}) {
+  const isStopped = config.earlyStoppingStatus === "stopped";
+  const isCompleted = config.earlyStoppingStatus === "completed";
+
+  return (
+    <Card className={isStopped ? "opacity-60" : ""}>
+      <div className="p-4">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-body-strong text-ink">{config.configName}</span>
+          <Badge tone={statusColors[config.earlyStoppingStatus]}>
+            {statusLabels[config.earlyStoppingStatus]}
+          </Badge>
+        </div>
+
+        {/* Progress bar */}
+        <div className="h-2 bg-panel rounded-full overflow-hidden mb-3">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              isStopped ? "bg-ember" : config.earlyStoppingStatus === "predicted_winner" ? "bg-healthy" : "bg-ink"
+            }`}
+            style={{ width: `${config.progress}%` }}
+          />
+        </div>
+
+        {/* Progress percentage */}
+        <p className="text-body-small text-muted mb-3">{config.progress}% complete</p>
+
+        {/* Metrics grid */}
+        <div className="grid grid-cols-2 gap-2 text-body-small mb-3">
+          <div>
+            <span className="text-muted">Current cost: </span>
+            <span className="text-ink font-medium">${config.currentCost.toFixed(2)}</span>
+          </div>
+          <div>
+            <span className="text-muted">Predicted: </span>
+            <span className="text-healthy font-medium">${config.predictedFinalCost.toFixed(2)}</span>
+          </div>
+          <div>
+            <span className="text-muted">Quality: </span>
+            <span className="text-ink font-medium">{config.currentQuality.toFixed(1)}%</span>
+          </div>
+          <div>
+            <span className="text-muted">Confidence: </span>
+            <span className={`font-medium ${config.confidenceLevel >= 80 ? "text-healthy" : config.confidenceLevel >= 50 ? "text-ink" : "text-muted"}`}>
+              {config.confidenceLevel}%
+            </span>
+          </div>
+        </div>
+
+        {/* Latency */}
+        <p className="text-body-small text-muted mb-3">
+          Latency: {config.currentLatency}ms
+        </p>
+
+        {/* Stop reason or action */}
+        {config.stoppedReason ? (
+          <div className="flex items-start gap-2 p-2 bg-ember-tint rounded-sm">
+            <AlertTriangle size={14} className="text-ember mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="text-body-small text-ember-text">{config.stoppedReason}</p>
+              {config.computeSaved && (
+                <p className="text-body-small text-muted mt-1">
+                  Saved ${config.computeSaved.toFixed(2)} compute
+                </p>
+              )}
+            </div>
+          </div>
+        ) : !isCompleted && !isStopped ? (
+          <Button variant="secondary" size="small" icon={Square} onClick={onStop}>
+            Stop config
+          </Button>
+        ) : isCompleted ? (
+          <div className="flex items-center gap-2 text-body-small text-healthy">
+            <Check size={14} />
+            Evaluation complete
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
 
 export default function SweepsPage() {
   return (
@@ -39,6 +278,10 @@ function SweepsPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
+  // Active sweep state (toggle to show running sweep UI)
+  const [showActiveSweep, setShowActiveSweep] = useState(true);
+  const [currentSweepRun, setCurrentSweepRun] = useState<SweepRun>(activeSweepRun);
+
   // New Sweep modal state
   const [showNewSweep, setShowNewSweep] = useState(false);
 
@@ -50,12 +293,18 @@ function SweepsPageContent() {
       router.replace("/sweeps", { scroll: false });
     }
   }, [searchParams, router]);
+
   const [sweepStep, setSweepStep] = useState(1);
   const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null);
   const [selectedQuant, setSelectedQuant] = useState<string[]>(["fp16", "fp8"]);
   const [selectedBatch, setSelectedBatch] = useState<string[]>(["32", "64"]);
   const [selectedSpecDecode, setSelectedSpecDecode] = useState<string[]>(["off", "on"]);
   const [selectedGpu, setSelectedGpu] = useState<string[]>(["L40S"]);
+
+  // Early stopping settings
+  const [earlyStoppingEnabled, setEarlyStoppingEnabled] = useState(earlyStoppingDefaults.enabled);
+  const [autoStopThreshold, setAutoStopThreshold] = useState(earlyStoppingDefaults.autoStopThreshold);
+  const [minProgress, setMinProgress] = useState(earlyStoppingDefaults.minProgressBeforeStop);
 
   const toggleOption = (option: string, selected: string[], setSelected: (val: string[]) => void) => {
     if (selected.includes(option)) {
@@ -67,14 +316,19 @@ function SweepsPageContent() {
     }
   };
 
-  const configCount = selectedQuant.length * selectedBatch.length * selectedSpecDecode.length * selectedGpu.length;
+  const configCount =
+    selectedQuant.length * selectedBatch.length * selectedSpecDecode.length * selectedGpu.length;
   const estimatedCost = configCount * 3; // $3 per config estimate
   const estimatedTime = Math.ceil(configCount * 2.5); // 2.5 min per config
+  const estimatedSavings = earlyStoppingEnabled ? Math.round(estimatedCost * 0.3) : 0; // ~30% savings estimate
 
   const handleNewSweep = () => {
     setShowNewSweep(true);
     setSweepStep(1);
     setSelectedPipeline(null);
+    setEarlyStoppingEnabled(earlyStoppingDefaults.enabled);
+    setAutoStopThreshold(earlyStoppingDefaults.autoStopThreshold);
+    setMinProgress(earlyStoppingDefaults.minProgressBeforeStop);
   };
 
   const handleCloseModal = () => {
@@ -100,8 +354,48 @@ function SweepsPageContent() {
       batch: selectedBatch,
       specDecode: selectedSpecDecode,
       gpu: selectedGpu,
+      earlyStopping: {
+        enabled: earlyStoppingEnabled,
+        autoStopThreshold,
+        minProgress,
+      },
     });
     setShowNewSweep(false);
+    setShowActiveSweep(true);
+  };
+
+  const handlePauseSweep = () => {
+    setCurrentSweepRun({ ...currentSweepRun, status: "paused" });
+  };
+
+  const handleResumeSweep = () => {
+    setCurrentSweepRun({ ...currentSweepRun, status: "running" });
+  };
+
+  const handleStopAllConfigs = () => {
+    setCurrentSweepRun({ ...currentSweepRun, status: "stopped" });
+    setShowActiveSweep(false);
+  };
+
+  const handleStopConfig = (configId: string) => {
+    const updatedProgress = currentSweepRun.configProgress.map((c) =>
+      c.configId === configId
+        ? {
+            ...c,
+            earlyStoppingStatus: "stopped" as EarlyStoppingStatus,
+            stoppedReason: "Manually stopped by user",
+            computeSaved: (100 - c.progress) / 100 * 3, // Estimate saved compute
+          }
+        : c
+    );
+    const newStoppedCount = updatedProgress.filter((c) => c.earlyStoppingStatus === "stopped").length;
+    const newSaved = updatedProgress.reduce((sum, c) => sum + (c.computeSaved || 0), 0);
+    setCurrentSweepRun({
+      ...currentSweepRun,
+      configProgress: updatedProgress,
+      stoppedConfigs: newStoppedCount,
+      computeSavedTotal: newSaved,
+    });
   };
 
   // Promote winner modal state
@@ -127,7 +421,6 @@ function SweepsPageContent() {
     console.log("Promoted winner to:", promoteTarget);
     setIsPromoting(false);
     setShowPromote(false);
-    // In a real app, this would navigate to deployments or show a success toast
   };
 
   const handleEditSpec = () => {
@@ -145,17 +438,9 @@ function SweepsPageContent() {
   const handleExportResults = () => {
     // Create CSV content
     const headers = ["Config", "Cost per 1M", "p95 TTFT", "Status"];
-    const rows = sweepResults.map((r) => [
-      r.config,
-      `$${r.cost.toFixed(2)}`,
-      r.p95,
-      r.status.label,
-    ]);
+    const rows = sweepResults.map((r) => [r.config, `$${r.cost.toFixed(2)}`, r.p95, r.status.label]);
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.join(",")),
-    ].join("\n");
+    const csvContent = [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
 
     // Download as CSV
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -209,25 +494,86 @@ function SweepsPageContent() {
       action={{ label: "New sweep", icon: Plus, onClick: handleNewSweep }}
     >
       <div className="space-y-6">
-        {/* Winner band */}
-        <Card variant="night">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <span className="text-label-mono text-on-night-muted block mb-1">
-                WINNER · {sweep.model.toUpperCase()}
-              </span>
-              <h3 className="text-heading-section text-on-night mb-1">
-                {sweep.winner.config}
-              </h3>
-              <p className="text-body-small text-on-night-muted">
-                {sweep.winner.costPer1M} per 1M tokens · p95 TTFT {sweep.winner.p95} · quality {sweep.winner.quality}
-              </p>
+        {/* Active Sweep Banner - show when sweep is running */}
+        {showActiveSweep && currentSweepRun && (
+          <>
+            <ActiveSweepBanner
+              run={currentSweepRun}
+              onPause={handlePauseSweep}
+              onStopAll={handleStopAllConfigs}
+              onResume={handleResumeSweep}
+            />
+
+            {/* Config Progress Grid */}
+            <Card>
+              <SectionHeader
+                title="Config progress"
+                subtitle="Real-time status of each configuration"
+                trailing={
+                  <div className="flex items-center gap-2">
+                    <Badge tone="healthy">{currentSweepRun.completedConfigs} completed</Badge>
+                    <Badge tone="alert">{currentSweepRun.stoppedConfigs} stopped</Badge>
+                  </div>
+                }
+              />
+              <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {currentSweepRun.configProgress.map((config) => (
+                  <ConfigProgressCard
+                    key={config.configId}
+                    config={config}
+                    onStop={() => handleStopConfig(config.configId)}
+                  />
+                ))}
+              </div>
+            </Card>
+
+            {/* Savings Summary */}
+            {currentSweepRun.computeSavedTotal > 0 && (
+              <Card className="bg-healthy/5 border-healthy/20">
+                <div className="p-4 flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-healthy/10 flex items-center justify-center">
+                    <TrendingDown size={24} className="text-healthy" />
+                  </div>
+                  <div>
+                    <p className="text-body-strong text-healthy">
+                      Smart early stopping saved ${currentSweepRun.computeSavedTotal.toFixed(2)} so far
+                    </p>
+                    <p className="text-body-small text-muted">
+                      {currentSweepRun.stoppedConfigs} configs stopped early based on predicted quality
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            )}
+          </>
+        )}
+
+        {/* Winner band - show when not actively running */}
+        {!showActiveSweep && (
+          <Card variant="night">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <span className="text-label-mono text-on-night-muted block mb-1">
+                  WINNER · {sweep.model.toUpperCase()}
+                </span>
+                <h3 className="text-heading-section text-on-night mb-1">{sweep.winner.config}</h3>
+                <p className="text-body-small text-on-night-muted">
+                  {sweep.winner.costPer1M} per 1M tokens · p95 TTFT {sweep.winner.p95} · quality{" "}
+                  {sweep.winner.quality}
+                </p>
+              </div>
+              <Button
+                variant="ember"
+                icon={ArrowRight}
+                fullWidth
+                className="md:w-auto"
+                onClick={handlePromoteWinner}
+              >
+                Promote winner
+              </Button>
             </div>
-            <Button variant="ember" icon={ArrowRight} fullWidth className="md:w-auto" onClick={handlePromoteWinner}>
-              Promote winner
-            </Button>
-          </div>
-        </Card>
+          </Card>
+        )}
 
         {/* Chart + Sweep config */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 xl:gap-6">
@@ -254,7 +600,9 @@ function SweepsPageContent() {
             />
             <div className="flex flex-wrap gap-2">
               {sweep.axes.map((axis) => (
-                <Badge key={axis} tone="neutral">{axis}</Badge>
+                <Badge key={axis} tone="neutral">
+                  {axis}
+                </Badge>
               ))}
             </div>
           </Card>
@@ -281,9 +629,7 @@ function SweepsPageContent() {
                 {
                   key: "status",
                   header: "Gate",
-                  render: (item) => (
-                    <Badge tone={item.status.tone}>{item.status.label}</Badge>
-                  ),
+                  render: (item) => <Badge tone={item.status.tone}>{item.status.label}</Badge>,
                 },
               ]}
               data={sweepResults}
@@ -293,10 +639,7 @@ function SweepsPageContent() {
 
           {/* List rows for phone */}
           <div className="md:hidden">
-            <SectionHeader
-              title="Configs"
-              subtitle={sweep.progress}
-            />
+            <SectionHeader title="Configs" subtitle={sweep.progress} />
             <ListRowGroup>
               {sweepResults.map((result) => (
                 <ListRow
@@ -330,7 +673,8 @@ function SweepsPageContent() {
         {sweepStep === 1 && (
           <div className="space-y-4">
             <p className="text-body text-muted">
-              Choose the pipeline to sweep. The sweep will test all combinations of the options you configure.
+              Choose the pipeline to sweep. The sweep will test all combinations of the options you
+              configure.
             </p>
             <div className="space-y-2">
               {pipelines.map((pipeline) => (
@@ -452,6 +796,62 @@ function SweepsPageContent() {
               </div>
             </div>
 
+            {/* Early Stopping Settings */}
+            <div className="border-t border-line pt-4">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <p className="text-body-strong text-ink flex items-center gap-2">
+                    <Zap size={16} className="text-ember" />
+                    Smart early stopping
+                  </p>
+                  <p className="text-body-small text-muted">
+                    Stop configs predicted to fail quality gate
+                  </p>
+                </div>
+                <Toggle checked={earlyStoppingEnabled} onChange={setEarlyStoppingEnabled} />
+              </div>
+
+              {earlyStoppingEnabled && (
+                <div className="space-y-4 pl-4 border-l-2 border-ember">
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <label className="text-body-small text-muted">Auto-stop confidence</label>
+                      <span className="text-body-small text-ink font-medium">{autoStopThreshold}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={50}
+                      max={95}
+                      value={autoStopThreshold}
+                      onChange={(e) => setAutoStopThreshold(Number(e.target.value))}
+                      className="w-full h-2 bg-panel rounded-full appearance-none cursor-pointer accent-ember"
+                    />
+                    <p className="text-body-small text-muted mt-1">
+                      Stop when {autoStopThreshold}% confident config will fail gate
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <label className="text-body-small text-muted">Minimum progress</label>
+                      <span className="text-body-small text-ink font-medium">{minProgress}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={50}
+                      value={minProgress}
+                      onChange={(e) => setMinProgress(Number(e.target.value))}
+                      className="w-full h-2 bg-panel rounded-full appearance-none cursor-pointer accent-ember"
+                    />
+                    <p className="text-body-small text-muted mt-1">
+                      Wait until {minProgress}% complete before stopping
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Estimate */}
             <Card className="bg-night">
               <div className="text-center">
@@ -459,6 +859,11 @@ function SweepsPageContent() {
                 <p className="text-body text-on-night-muted">
                   about ${estimatedCost} · {estimatedTime} min
                 </p>
+                {earlyStoppingEnabled && estimatedSavings > 0 && (
+                  <p className="text-body-small text-healthy mt-1">
+                    Est. ${estimatedSavings} savings with smart stopping
+                  </p>
+                )}
               </div>
             </Card>
           </div>
@@ -467,9 +872,7 @@ function SweepsPageContent() {
         {/* Step 3: Review */}
         {sweepStep === 3 && (
           <div className="space-y-4">
-            <p className="text-body text-muted">
-              Review your sweep configuration before starting.
-            </p>
+            <p className="text-body text-muted">Review your sweep configuration before starting.</p>
 
             <Card className="bg-panel">
               <div className="space-y-3">
@@ -493,6 +896,24 @@ function SweepsPageContent() {
                   <span className="text-body-small text-muted">GPU types</span>
                   <span className="text-body text-ink">{selectedGpu.join(", ")}</span>
                 </div>
+                {earlyStoppingEnabled && (
+                  <>
+                    <div className="border-t border-line pt-3 mt-3">
+                      <div className="flex justify-between">
+                        <span className="text-body-small text-muted">Smart early stopping</span>
+                        <Badge tone="promoted">Enabled</Badge>
+                      </div>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-body-small text-muted">Auto-stop threshold</span>
+                      <span className="text-body text-ink">{autoStopThreshold}% confidence</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-body-small text-muted">Min progress</span>
+                      <span className="text-body text-ink">{minProgress}%</span>
+                    </div>
+                  </>
+                )}
               </div>
             </Card>
 
@@ -502,12 +923,20 @@ function SweepsPageContent() {
                 <p className="text-body text-on-night-muted">
                   about ${estimatedCost} · {estimatedTime} min
                 </p>
+                {earlyStoppingEnabled && estimatedSavings > 0 && (
+                  <p className="text-body-small text-healthy mt-1">
+                    Est. ${estimatedSavings} savings with smart stopping
+                  </p>
+                )}
               </div>
             </Card>
 
             <div className="p-3 bg-healthy-tint border border-healthy/20 rounded-sm">
               <p className="text-body text-healthy">
-                The sweep will benchmark all {configCount} configurations against your quality gate and find the cheapest one that passes.
+                The sweep will benchmark all {configCount} configurations against your quality gate
+                and find the cheapest one that passes.
+                {earlyStoppingEnabled &&
+                  " Configs predicted to fail will be stopped early to save compute."}
               </p>
             </div>
           </div>
@@ -536,11 +965,7 @@ function SweepsPageContent() {
       </Modal>
 
       {/* Promote Winner Modal */}
-      <Modal
-        open={showPromote}
-        onClose={() => setShowPromote(false)}
-        title="Promote winner"
-      >
+      <Modal open={showPromote} onClose={() => setShowPromote(false)} title="Promote winner">
         <div className="space-y-6">
           <p className="text-body text-muted">
             Deploy the winning configuration to production. This will start a gradual rollout.
@@ -597,7 +1022,8 @@ function SweepsPageContent() {
 
           <div className="p-3 bg-healthy-tint border border-healthy/20 rounded-sm">
             <p className="text-body text-healthy">
-              The rollout will start at 10% traffic and gradually increase to 100% over the next hour.
+              The rollout will start at 10% traffic and gradually increase to 100% over the next
+              hour.
             </p>
           </div>
         </div>
@@ -615,11 +1041,7 @@ function SweepsPageContent() {
       </Modal>
 
       {/* Edit Spec Modal */}
-      <Modal
-        open={showEditSpec}
-        onClose={() => setShowEditSpec(false)}
-        title="Edit sweep spec"
-      >
+      <Modal open={showEditSpec} onClose={() => setShowEditSpec(false)} title="Edit sweep spec">
         <div className="space-y-6">
           <p className="text-body text-muted">
             Update the sweep specification. Changes will apply to future runs.

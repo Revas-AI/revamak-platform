@@ -72,7 +72,7 @@ export default function StaffingPage() {
                         <div className="flex flex-col items-center gap-1">
                           <div
                             className={`w-12 h-6 rounded-sm flex items-center justify-center text-body-small ${
-                              pct === 0 ? "text-muted" : pct > 100 ? "text-white" : "text-on-night"
+                              pct === 0 ? "text-muted" : "text-white"
                             } ${getAllocationColor(pct)}`}
                           >
                             {pct > 0 ? `${pct}%` : "—"}

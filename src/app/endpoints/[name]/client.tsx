@@ -587,7 +587,7 @@ console.log(response.choices[0].message.content);`;
                   onClick={() => setRotateGrace(hours)}
                   className={`px-4 py-2 rounded-sm text-body-small font-medium transition-colors ${
                     rotateGrace === hours
-                      ? "bg-ink text-on-night"
+                      ? "bg-ink text-paper"
                       : "bg-card border border-line text-ink hover:bg-panel"
                   }`}
                 >
