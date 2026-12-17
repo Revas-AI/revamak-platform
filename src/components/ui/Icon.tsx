@@ -40,6 +40,9 @@ import {
   ScrollText,
   Plug,
   ClipboardCheck,
+  Sparkles,
+  GraduationCap,
+  Route,
   type LucideIcon,
 } from "lucide-react";
 
@@ -85,6 +88,9 @@ const iconMap: Record<string, LucideIcon> = {
   ScrollText,
   Plug,
   ClipboardCheck,
+  Sparkles,
+  GraduationCap,
+  Route,
 };
 
 interface IconProps {
